@@ -1239,12 +1239,23 @@ window.APP = {
 
 // тиха музика на почетној и у менију (core/audio.js; генеративна, без фајлова)
 window.APP.music = { root: 57, scale: [0, 3, 5, 7, 10], bpm: 58, lead: 'sine', pad: 'sine', bell: true, chords: [[0, 3, 7], [-4, 0, 3], [-7, -4, 0], [-2, 2, 5]] };
+// звуци само за Свемир (core/audio.js)
+window.APP.openSel = '.sv-card, .sv-lab, .sv-pz';
+window.APP.sounds = {
+  // мелодија сазвежђа (Ноћно небо): по један тон за сваку звезду
+  cmelody: (c, o, p, { tone, N }) => ((p && p.notes) || []).forEach((m, i) => { tone(c, o, N(m), i * 0.16, 0.5, 'sine', 0.07); tone(c, o, N(m + 12), i * 0.16, 0.25, 'triangle', 0.02); }),
+  // делови Вебовог огледала: сваки следећи део је виши тон
+  hex: (c, o, p, { tone, N }) => { const i = (p && p.i) || 0, PENT = [0, 2, 4, 7, 9]; const m = 67 + 12 * Math.floor(i / 5) + PENT[i % 5]; tone(c, o, N(m), 0, 0.35, 'sine', 0.08); tone(c, o, N(m + 24), 0.02, 0.2, 'sine', 0.02); },
+  // затварач камере телескопа
+  shutter: (c, o, p, { noise, tone }) => { noise(c, o, 0, 0.04, 0.06, 2500, 1800, 2); tone(c, o, 1800, 0.05, 0.03, 'square', 0.02); noise(c, o, 0.07, 0.04, 0.05, 2200, 1500, 2); },
+};
 
 // ---- app:lang/en.js ----
 // ===== Space Explorer: English texts (key: Serbian Cyrillic from the code) =====
 window.EN_APP = {
   'Сонде': 'Space probes', 'Роботи који су истражили Сунчев систем.': 'The robots that explored the Solar System.',
   'Додирни број и види које сонде су ту летеле!': 'Touch a number to see which probes went there!', 'Почни овде': 'Start here', 'сонда': 'probe', 'сонде': 'probes', 'сонди': 'probes',
+'Нова медаља у албуму: {n}!': 'New medal in the album: {n}!', 'Мале игре: медаље {a} од {b}': 'Mini games: medals {a} of {b}',
   'Стави Хаблу наочаре': 'Give Hubble its glasses', 'Хабл': 'Hubble', 'Галаксија M100': 'Galaxy M100', 'Овако је Хабл видео галаксију M100 1993: мутно. Превуци наочаре на Хабла!': 'This is how Hubble saw galaxy M100 in 1993: blurry. Drag the glasses onto Hubble!',
   'Астронаути су у децембру 1993. уградили наочаре. Сада је M100 оштра!': 'In December 1993 astronauts fitted the glasses. Now M100 is sharp!', 'Превуци наочаре баш на Хабла.': 'Drag the glasses right onto Hubble.',
   'Расклопи Веба': 'Unfold Webb', 'Отвори штит од Сунца': 'Open the sunshield', 'Подигни мало огледало': 'Raise the small mirror', 'Веб је био пресавијен у ракети. Помози му да се отвори, корак по корак!': 'Webb was folded up inside the rocket. Help it open, step by step!',
@@ -1823,6 +1834,7 @@ const SFX = (() => {
     hint: (c, o) => [88, 91, 96].forEach((m, i) => tone(c, o, N(m), i * 0.09, 0.3, 'sine', 0.05)),
     lock: (c, o) => { tone(c, o, 392, 0, 0.1, 'triangle', 0.06); tone(c, o, 392, 0.12, 0.1, 'triangle', 0.05); },
     count: (c, o) => tone(c, o, 1400, 0, 0.03, 'square', 0.025),
+    alarm: (c, o) => { tone(c, o, 880, 0, 0.12, 'triangle', 0.05); tone(c, o, 660, 0.14, 0.12, 'triangle', 0.05); },
     twinkle: (c, o) => [100, 103, 107].forEach((m, i) => tone(c, o, N(m), i * 0.05, 0.25, 'sine', 0.03)),
     whoosh: (c, o) => noise(c, o, 0, 0.45, 0.07, 300, 3000, 0.8),
     thud: (c, o, p) => { const s = (p && p.size) || 1; tone(c, o, 90 / Math.sqrt(s), 0, 0.25 + 0.1 * s, 'sine', 0.18, 45 / Math.sqrt(s)); noise(c, o, 0, 0.12, 0.05 * s, 200, 80, 0.7); },
@@ -1934,12 +1946,14 @@ const SFX = (() => {
       if (n.nodeType !== 1) continue;
       if (n.classList.contains('g-end') || (n.querySelector && n.querySelector('.g-end'))) { const bs = n.querySelector && n.querySelector('.g-bigst'), s = bs && bs.firstChild && bs.firstChild.nodeType === 3 ? bs.firstChild.textContent.length : 3; play('win', { stars: Math.min(3, s) }); resetStreak(); return; }
       if (n.dataset && n.dataset.snd && !n.matches('button')) play(n.dataset.snd);
+      // прозори и картице: из језгра .gm-ov, а апликација додаје своје у APP.openSel
+      else if (n.matches && (n.matches('.gm-ov') || (window.APP && APP.openSel && n.matches(APP.openSel)))) play('open');
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
   // нова признања
   if (typeof checkBadges === 'function') { const cb = checkBadges; checkBadges = function (g) { const nb = cb(g); if (nb && nb.length) setTimeout(() => play('badge'), 700); return nb; }; }
   // промена екрана: музика, тишина гласа, нова партија почиње низ испочетка
-  if (typeof show === 'function') { const sh = show; show = function (id) { hush(); resetStreak(); const r = sh.apply(this, arguments); setTimeout(musicCheck, 0); return r; }; }
+  if (typeof show === 'function') { const sh = show; show = function (id) { hush(); stopHums(); resetStreak(); const r = sh.apply(this, arguments); setTimeout(musicCheck, 0); return r; }; }
   // апликација у позадини или угашен екран: све стане, а после се настави
   document.addEventListener('visibilitychange', () => {
     hidden = document.hidden;
@@ -1947,11 +1961,33 @@ const SFX = (() => {
     else { if (ctx) ctx.resume().catch(() => {}); setTimeout(musicCheck, 300); }
   });
 
+  // ---------- непрекидан звук (мотор, ветар, тон „топло-хладно“): SFX.hum({ f, q, vol, type, wave, pitch }) → { set(0–1), tune(f, vol), pitch(Hz), stop() } ----------
+  const hums = new Set();
+  function hum(o) {
+    o = Object.assign({ f: 700, q: 0.7, vol: 0.25, type: 'lowpass' }, o || {});
+    const dummy = { set() {}, tune() {}, pitch() {}, stop() {} };
+    if (!on() || hidden) return dummy;
+    const c = ac(); if (!c) return dummy;
+    if (!noiseBuf) noise(c, bus.fx, 0, 0.01, 0.0001, 100);
+    const s = o.wave ? c.createOscillator() : c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+    if (o.wave) { s.type = o.wave; s.frequency.value = o.pitch || 440; } else { s.buffer = noiseBuf; s.loop = true; } fl.type = o.type; fl.frequency.value = o.f; fl.Q.value = o.q; g.gain.value = 0;
+    s.connect(fl); fl.connect(g); g.connect(bus.fx); s.start();
+    let vol = o.vol, dead = false;
+    const h = {
+      set(l) { if (!dead) g.gain.setTargetAtTime(Math.max(0, Math.min(1, l)) * vol, c.currentTime, 0.06); },
+      tune(f, v) { if (dead) return; if (f) fl.frequency.setTargetAtTime(f, c.currentTime, 0.1); if (v != null) vol = v; },
+      pitch(f) { if (!dead && o.wave) s.frequency.setTargetAtTime(f, c.currentTime, 0.05); },
+      stop() { if (dead) return; dead = true; hums.delete(h); try { g.gain.setTargetAtTime(0, c.currentTime, 0.05); s.stop(c.currentTime + 0.3); } catch (e) {} },
+    };
+    hums.add(h); return h;
+  }
+  const stopHums = () => [...hums].forEach((h) => h.stop());
+
   // за игре са сопственим звуком (нпр. мотор ракете): AudioContext само ако је звук укључен, иначе null
   const live = () => (on() && !hidden ? ac() : null);
   const fxOut = () => (live() ? bus.fx : null);
   return {
-    play, say, hush, live, fxOut, vkey, resetStreak, tone, noise, N, musicCheck,
+    play, say, hush, hum, stopHums, live, fxOut, vkey, resetStreak, tone, noise, N, musicCheck,
     toggle() { SET.sound = SET.sound === false; saveSet(); if (SET.sound) { play('ok'); setTimeout(musicCheck, 0); } else { hush(); musicStop(true); } return SET.sound !== false; },
     isOn: () => SET.sound !== false,
     setVol(k, v) { SET.vol = Object.assign({}, VOL0, SET.vol || {}, { [k]: v }); saveSet(); setVol(); if (k === 'mus') { if (v === 0) musicStop(true); else musicCheck(); } },
@@ -2428,6 +2464,7 @@ function dnd(elm, o) {
         ghost = elm.cloneNode(true); ghost.classList.add('dnd-ghost');
         Object.assign(ghost.style, { width: r.width + 'px', height: r.height + 'px', left: r.left + 'px', top: r.top + 'px' });
         document.body.append(ghost); elm.classList.add('dnd-src');
+        if (typeof sfx === 'function') sfx('pick');
       }
       if (ghost) ghost.style.transform = `translate(${dx}px,${dy}px) scale(1.05)`;
     };
@@ -2438,6 +2475,7 @@ function dnd(elm, o) {
       ghost.style.display = 'none';
       const ok = o.onDrop(ev.clientX, ev.clientY);
       ghost.remove();
+      if (typeof sfx === 'function') sfx(ok ? 'snap' : 'drop');
       if (!ok) { elm.classList.add('shake'); setTimeout(() => elm.classList.remove('shake'), 500); }
     };
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
@@ -2503,9 +2541,13 @@ function landGame(level, api) {
 
   // ---------- стање једне рунде ----------
   let R = null, round = 0, attempt = 0;
+  // мотор: у ваздуху јака тутњава, без ваздуха (Месец, Церера) само пригушено брујање кроз летелицу
+  const eng = typeof SFX !== 'undefined' ? SFX.hum({ f: 600, vol: 0.3 }) : { set() {}, tune() {}, stop() {} };
+  let alarmT = 0;
   const G_SCALE = 0.6, THRUST = 9, SIDE = 3.2;
   function newRound(keepTerrain) {
     const id = seq[round], b = BODIES[id];
+    eng.tune(b.air ? 700 : 220, b.air ? 0.32 : 0.14);
     const u = p2.H / 100, WW = p2.W / u;
     const lh = Math.max(12, 50 / u); // висина лендера у јединицама (на телефону бар ~42px)
     const seed = keepTerrain && R ? R.seed : (Math.random() * 1e9) | 0;
@@ -2611,6 +2653,10 @@ function landGame(level, api) {
     const half = R.L * 0.42;
     const gl = R.ground(R.x - half), gr = R.ground(R.x + half);
     if (R.y <= Math.max(gl, gr)) touchDown(gl, gr);
+    eng.set(R.state === 'fly' ? R.thr : 0);
+    // благо упозорење кад се прилази тлу пребрзо
+    alarmT -= dt;
+    if (R.state === 'fly' && R.y - R.ground(R.x) < 22 && -R.vy > LV.vSafe && alarmT <= 0) { alarmT = 0.7; sfx('alarm'); }
   }
   function touchDown(gl, gr) {
     const half = R.L * 0.42;
@@ -2620,12 +2666,12 @@ function landGame(level, api) {
     if (onPad && vOk && vxOk) {
       R.state = 'landed'; R.soft = v <= LV.vSafe * 0.5; R.vy = 0; R.vx = 0; R.endT = R.t;
       for (let i = 0; i < 18; i++) R.parts.push({ x: R.x + (Math.random() - 0.5) * 3, y: R.y + 0.5, vx: (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 6), vy: Math.random() * 3, life: 1.2, max: 1.2, c: R.b.ground, s: 1.4 });
-      setTimeout(roundWon, 900);
+      sfx('thud', { size: 0.7 }); setTimeout(roundWon, 900);
     } else {
       R.state = 'crash'; R.endT = R.t; R.tipDir = R.vx >= 0 ? 1 : -1;
       R.why = R.b.sea && !onPad ? 'sea' : !vOk ? 'fast' : !vxOk ? 'slide' : 'off';
       for (let i = 0; i < 16; i++) R.parts.push({ x: R.x, y: R.y + 1, vx: (Math.random() - 0.5) * 10, vy: Math.random() * 6, life: 1, max: 1, c: R.b.sea ? '#E8F4FF' : '#D8D2C8', s: 2 });
-      api.bad(); if (typeof sfx === 'function') sfx('no');
+      sfx('thud', { size: 1.4 }); api.bad();
       setTimeout(roundLost, 1100);
     }
   }
@@ -2920,6 +2966,7 @@ function orbitGame(level, api) {
   hud.append(prog, task); root.append(hud);
 
   let S = null, idx = 0;
+  const warm = typeof SFX !== 'undefined' ? SFX.hum({ wave: 'sine', pitch: 300, f: 2000, vol: 0.09 }) : { set() {}, pitch() {}, stop() {} };
   function setup() {
     const tk = tasks[idx];
     const mode = tk.kind === 'day' ? 'spin' : tk.kind === 'season' ? 'season' : 'moon';
@@ -2931,6 +2978,7 @@ function orbitGame(level, api) {
     else if (tk.kind === 'solar') { goal = 180; text = 'Направи помрачење Сунца.'; tol = 7; }
     else { goal = 0; text = 'Направи помрачење Месеца.'; tol = 7; }
     let a0; do { a0 = Math.random() * 360; } while (Math.abs(ad(a0, goal)) < 80);
+    warm.set(0);
     S = { tk, mode, goal, tol, a: a0, show: a0, t: 0, still: 0, hinted: false, done: false, drag: false, last: 0 };
     prog.innerHTML = api.progress();
     task.innerHTML = `<span>${tk.kind === 'tonight' ? '🌙' : mode === 'spin' ? '🌍' : mode === 'season' ? '🍂' : tk.kind === 'solar' || tk.kind === 'lunar' ? '🌑' : '🌗'}</span><b>${T(text)}</b>`;
@@ -2976,7 +3024,11 @@ function orbitGame(level, api) {
     const dd = ad(S.a, S.show) * Math.min(1, dt * 7);
     S.show = (S.show + clamp(dd, -200 * dt, 200 * dt) + 360) % 360;
     // погодак: тачан положај и прст миран бар 0,6 s
-    if (Math.abs(ad(S.show, S.goal)) <= S.tol) { S.still += dt; if (S.still >= 0.6) won(); } else S.still = 0;
+    // „топло-хладно“: док дете вуче, тон је виши што је ближе правом месту; улазак у тачно место кликне
+    const gd = Math.abs(ad(S.show, S.goal)), inTol = gd <= S.tol;
+    warm.set(S.drag && !S.done ? 0.5 : 0); warm.pitch(260 + 520 * Math.pow(1 - Math.min(1, gd / 120), 2));
+    if (inTol && !S.inTol && !S.done) sfx('snap'); S.inTol = inTol;
+    if (inTol) { S.still += dt; if (S.still >= 0.6) won(); } else S.still = 0;
     if (!S.hinted && S.t > 22) { S.hinted = true; api.bad(); api.toast(T('Ровко ти показује где!')); }
   }
 
@@ -3359,9 +3411,19 @@ function skyGame(level, api) {
     // погрешан додир: кажемо шта је то, ако је сазвежђе
     for (const id of Object.keys(CON)) if (id !== S.t && hitCon(id, x, y)) { S.wrong++; if (S.wrong <= 2) api.bad(); api.toast(T('То је {x}.', { x: L(SKY.cons[id], 'n') }) + ' ' + SKY.cons[id].ic); return; }
   }
+  // сазвежђе се „одсвира“: звезде слева надесно, виша звезда је виши тон
+  function conMelody(id) {
+    const seen = new Set(), pts = [];
+    for (const sg of (CON[id] && CON[id].segs) || []) for (const p of sg) { const k = JSON.stringify(p); if (seen.has(k)) continue; seen.add(k); const q = P2(p); if (q) pts.push(q); }
+    if (pts.length < 2) return;
+    pts.sort((a, b) => a[0] - b[0]);
+    const ys = pts.map((q) => q[1]), lo = Math.min(...ys), hi = Math.max(...ys) || 1, PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+    sfx('cmelody', { notes: pts.slice(0, 10).map((q) => 72 + PENT[Math.round((1 - (q[1] - lo) / Math.max(1, hi - lo)) * 9)]) });
+  }
   function found() {
     if (S.done) return;
     S.done = true; S.foundAt = S.t0;
+    if (CON[S.t]) setTimeout(() => conMelody(S.t), 350);
     const n = api.good(!S.hinted && S.wrong === 0, S.t0 < 20);
     if (CON[S.t]) { P.cons = P.cons || {}; P.cons[S.t] = 1; }
     if (S.t === 'polaris') P.polaris = 1;
@@ -4117,10 +4179,10 @@ function rocketGame(level, api) {
     if (R.st.length >= RK_MAXST) return api.toast(T('Највише четири степена.'));
     const rk = RK_ORD.indexOf(k), i = R.st.findIndex((x) => RK_ORD.indexOf(x) > rk);
     if (i < 0) R.st.push(k); else { R.st.splice(i, 0, k); api.toast(T('Већи степен иде испод мањег.')); }
-    sfxT('tap'); render();
+    sfxT('snap'); render();
   }
-  function addBoost() { if (!R.st.length) return api.toast(T('Прво стави степен.')); if (R.bo >= RK_MAXBO) return api.toast(T('Највише четири појачивача.')); R.bo++; sfxT('tap'); render(); }
-  function setPl(k) { R.pl = k; if (k !== 'cap') R.chute = false; sfxT('tap'); render(); }
+  function addBoost() { if (!R.st.length) return api.toast(T('Прво стави степен.')); if (R.bo >= RK_MAXBO) return api.toast(T('Највише четири појачивача.')); R.bo++; sfxT('snap'); render(); }
+  function setPl(k) { R.pl = k; if (k !== 'cap') R.chute = false; sfxT('snap'); render(); }
   function toggleChute() { if (R.pl !== 'cap') return api.toast(T('Падобран иде само на капсулу са астронаутима.')); R.chute = !R.chute; sfxT('tap'); render(); }
   const sfxT = (s) => { if (typeof sfx === 'function') sfx(s); };
 
@@ -4174,7 +4236,7 @@ function rocketGame(level, api) {
     [...pad.querySelectorAll('.sv-rk-g')].forEach((g) => g.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation(); const t = g.dataset.t;
       if (t === 'st') R.st.splice(+g.dataset.i, 1); else if (t === 'bo') R.bo = Math.max(0, R.bo - 1); else if (t === 'pl' && choosePl) { R.pl = null; R.chute = false; } else if (t === 'pl' && R.chute && !autoChute) R.chute = false; else return;
-      if (!R.st.length) R.bo = 0; sfxT('tap'); render();
+      if (!R.st.length) R.bo = 0; sfxT('drop'); render();
     }));
     const reach = clamp(stopPos(s.dv), 0, 1.03), goal = { orbit: 1 / 3, moon: 2 / 3, mars: 1 }[m.to];
     const lift = R.st.length && s.twr >= RK_LIFT, ok = lift && s.dv >= RK_TO[m.to];
@@ -4402,7 +4464,7 @@ function lagrangeLab(host0, onDone) {
     if (state === 'place') { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, R * 0.075 + Math.sin(t * 4) * 2, 0, 7); c.stroke(); }
     c.restore();
     if ((state === 'lag' || state === 'fall') && phase > 2.6) reset();
-    if (state === 'ok' && phase > 3.2) { wins++; state = 'won'; onDone && onDone(); say(T('Сада видиш свих пет тачака Лагранжа. У Л1 је СОХО, у Л2 Веб.')); }
+    if (state === 'ok' && phase > 3.2) { wins++; state = 'won'; onDone && onDone(); labDone('lagrange'); say(T('Сада видиш свих пет тачака Лагранжа. У Л1 је СОХО, у Л2 Веб.')); }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
@@ -4446,8 +4508,9 @@ function deepFieldView(stage) {
       let k = 0, hold = false;
       const tick = () => {
         if (!hold) return; k = Math.min(1, k + 0.012);
-        img.style.opacity = k; img.style.filter = `blur(${(1 - k) * 14}px)`; dEl.textContent = Math.round(k * 10); sEl.textContent = Math.round(k * 342);
-        if (k >= 1) { clearInterval(timer); setTimeout(() => go(3), 600); }
+        const sh0 = sEl.textContent; img.style.opacity = k; img.style.filter = `blur(${(1 - k) * 14}px)`; dEl.textContent = Math.round(k * 10); sEl.textContent = Math.round(k * 342);
+        if (sEl.textContent !== sh0 && Math.round(k * 342) % 6 === 0) sfx('shutter'); // затварач: Хабл снима
+        if (k >= 1) { sfx('twinkle'); clearInterval(timer); setTimeout(() => go(3), 600); }
       };
       timer = setInterval(tick, 40);
       b.onpointerdown = (e) => { hold = true; b.setPointerCapture(e.pointerId); b.classList.add('on'); };
@@ -4471,7 +4534,7 @@ function deepFieldView(stage) {
           const s = DF_SPOTS[+b.dataset.i]; found.add(+b.dataset.i); b.classList.add('got'); fEl.textContent = found.size;
           bub.hidden = false; bub.innerHTML = `<b>${s.ic} ${tx(s.n)}</b><span>${tx(s.t)}</span>`;
           if (typeof sfx === 'function') sfx('star');
-          if (found.size === DF_SPOTS.length) setTimeout(() => go(4), 2200);
+          if (found.size === DF_SPOTS.length) { labDone('deep'); setTimeout(() => go(4), 2200); }
         };
       });
     } else if (step === 4) {
@@ -4494,7 +4557,15 @@ function deepFieldView(stage) {
 window.LABS = Object.assign(window.LABS || {}, { lagrange: (host) => lagrangeLab(host) });
 
 // ---------- мале игре у картицама („Пробај!“) ----------
-function labShell(title) {
+// мале игре у Албуму (Дневник): свака одиграна до краја даје медаљу
+const LAB_INFO = [['lagrange', '🛰️', 'Нађи место за телескоп'], ['deep', '🔭', 'Око или телескоп'], ['glasses', '👓', 'Стави Хаблу наочаре'], ['unfold', '🪞', 'Расклопи Веба'], ['transit', '🪐', 'Улови планету'], ['light', '🌈', 'Наочаре за невидљиво'], ['lighttrain', '💡', 'Светлосни воз']];
+function labDone(k) {
+  const L = lp(); L.lab = L.lab || {};
+  if (L.lab[k]) return; L.lab[k] = 1; save();
+  const i = LAB_INFO.find((x) => x[0] === k);
+  if (i) setTimeout(() => { sfx('badge'); toast(`${i[1]} ${T('Нова медаља у албуму: {n}!', { n: T(i[2]) })}`, $('#uci') || document.body); }, 1600);
+}
+function labShell(title, key) {
   const host = $('#uci');
   const ov = el('div', 'sv-lab');
   ov.innerHTML = `<div class="sv-labtop"><b>${title}</b><button class="sv-cx" aria-label="✕">✕</button></div><div class="sv-labbody"></div><div class="sv-labtip">${rovko('hi')}<span></span></div>`;
@@ -4503,7 +4574,7 @@ function labShell(title) {
   const api = {
     ov, body: $('.sv-labbody', ov),
     say(t, mood) { $('.sv-labtip span', ov).textContent = t; if (mood) $('.sv-labtip svg', ov).outerHTML = rovko(mood); },
-    win(t) { api.say(t, 'joy'); if (typeof sfx === 'function') sfx('win'); ov.classList.add('won'); },
+    win(t) { api.say(t, 'joy'); if (typeof sfx === 'function') sfx('win'); ov.classList.add('won'); if (key) labDone(key); },
     later(f, ms) { timers.push(setTimeout(f, ms)); },
     every(f, ms) { const id = setInterval(f, ms); timers.push(id); return id; },
     onClose: null,
@@ -4515,7 +4586,7 @@ function labShell(title) {
 
 // Хабл: „Стави му наочаре“ (M100 1993: мутно, па оштро после прве поправке)
 function glassesLab() {
-  const L = labShell('👓 ' + T('Стави Хаблу наочаре'));
+  const L = labShell('👓 ' + T('Стави Хаблу наочаре'), 'glasses');
   const ph = LRN.photos.PIA22913;
   L.body.innerHTML = `<div class="sv-glw"><div class="sv-glhub">${scopeSvg('hubble')}<span>${T('Хабл')}</span></div>
     <div class="sv-glimg"><div class="sv-glpic a" style="background-image:url(${ph.f})"></div><div class="sv-glpic b" style="background-image:url(${ph.f})"></div><small>${T('Галаксија M100')}</small></div></div>
@@ -4524,7 +4595,7 @@ function glassesLab() {
   const g = $('.sv-glass', L.ov), hub = $('.sv-glhub', L.ov);
   let done = false, drag = false, ox = 0, oy = 0;
   const finish = () => {
-    if (done) return; done = true; L.ov.classList.add('fixed');
+    if (done) return; done = true; L.ov.classList.add('fixed'); sfx('snap');
     const r = hub.getBoundingClientRect(), p = L.ov.getBoundingClientRect();
     g.style.left = r.left - p.left + r.width / 2 - g.offsetWidth / 2 + 'px'; g.style.top = r.top - p.top + r.height * 0.2 + 'px';
     L.later(() => L.win(T('Астронаути су у децембру 1993. уградили наочаре. Сада је M100 оштра!')), 900);
@@ -4540,7 +4611,7 @@ function glassesLab() {
 
 // Веб: „Расклопи Веба“ (штит, мало огледало, 18 делова огледала)
 function unfoldLab() {
-  const L = labShell('🪞 ' + T('Расклопи Веба'));
+  const L = labShell('🪞 ' + T('Расклопи Веба'), 'unfold');
   const HEX = [[60, 22], [48, 29], [72, 29], [48, 15], [72, 15], [36, 22], [84, 22], [60, 36], [60, 8], [36, 36], [84, 36], [36, 8], [84, 8], [24, 29], [96, 29], [24, 15], [96, 15], [60, 50]];
   const hx = (x, y, cls) => `<path class="${cls}" d="M${x - 6} ${y} l3 -5.5 h6 l3 5.5 -3 5.5 h-6z"/>`;
   L.body.innerHTML = `<svg class="sv-ufsvg" viewBox="0 0 120 100">
@@ -4562,7 +4633,7 @@ function unfoldLab() {
   svg.querySelectorAll('.sv-ufslots g').forEach((g) => {
     g.onclick = () => {
       if (step !== 2 || g.classList.contains('on')) return;
-      g.classList.add('on'); placed++; cnt.textContent = `${placed} / ${HEX.length}`; if (typeof sfx === 'function') sfx('star');
+      g.classList.add('on'); placed++; cnt.textContent = `${placed} / ${HEX.length}`; if (typeof sfx === 'function') sfx('hex', { i: placed - 1 });
       if (placed === HEX.length) set(3);
     };
   });
@@ -4573,7 +4644,7 @@ function unfoldLab() {
 
 // Кеплер и TESS: „Улови планету“ (сјај звезде падне кад планета прође испред ње)
 function transitLab(kind) {
-  const L = labShell('🪐 ' + T('Улови планету'));
+  const L = labShell('🪐 ' + T('Улови планету'), 'transit');
   L.body.innerHTML = `<canvas class="sv-trcv"></canvas><div class="sv-trhud"><span class="sv-trn"></span><button class="sv-trbtn">🎯 ${T('Ухвати!')}</button></div>`;
   const cv = $('canvas', L.ov), c = cv.getContext('2d'), nEl = $('.sv-trn', L.ov);
   L.say(kind === 'tess' ? T('TESS гледа звезде близу нас. Кад звезда мало потамни, притисни „Ухвати!“') : T('Кеплер мери сјај звезде. Кад планета прође испред ње и звезда мало потамни, притисни „Ухвати!“'));
@@ -4618,7 +4689,7 @@ function transitLab(kind) {
 
 // „Наочаре за невидљиво“: исто место у видљивом и инфрацрвеном (Стубови стварања) и у видљивом и рендгенском (маглина Рак)
 function lightLab(start) {
-  const L = labShell('🌈 ' + T('Наочаре за невидљиво'));
+  const L = labShell('🌈 ' + T('Наочаре за невидљиво'), 'light');
   const SC = {
     pillars: { n: T('Стубови стварања'), v: ['9514774', '👁️ ' + T('Видљиво'), T('У видљивом светлу стубови су густи, тамни облаци прашине. Звезде у њима се не виде.')], x: ['GSFC_20171208_Archive_e000842', '🌡️ ' + T('Инфрацрвено'), T('Инфрацрвено светло пролази кроз прашину: виде се звезде иза облака, па и оне које се крију у њима.')] },
     crab: { n: T('Маглина Рак'), v: ['PIA03606', '👁️ ' + T('Видљиво'), T('Маглина Рак је остатак звезде која је експлодирала. Људи су ту експлозију видели 1054. године.')], x: ['GSFC_20171208_Archive_e001915', '🩻 ' + T('Рендгенско'), T('У рендгенском светлу види се ужарено средиште: тамо је звезда неутрона, мала и веома густа, која се окрене око себе више од тридесет пута у секунди.')] },
@@ -4631,7 +4702,7 @@ function lightLab(start) {
       <div class="sv-ltmodes">${['v', 'x'].map((m) => `<button data-m="${m}" class="${m === mode ? 'on' : ''}">${s[m][1]}</button>`).join('')}</div>`;
     L.say(s[mode][2]);
     L.body.querySelectorAll('.sv-lttabs button').forEach((b) => { b.onclick = () => { sc = b.dataset.s; mode = 'v'; render(); }; });
-    L.body.querySelectorAll('.sv-ltmodes button').forEach((b) => { b.onclick = () => { mode = b.dataset.m; seen.add(sc + mode); if (typeof sfx === 'function') sfx('tap'); render(); if (seen.size >= 2 && !L.ov.classList.contains('won')) L.later(() => L.win(T('Сваки телескоп гледа своју „боју“ светлости. Заједно виде много више!')), 2600); }; });
+    L.body.querySelectorAll('.sv-ltmodes button').forEach((b) => { b.onclick = () => { mode = b.dataset.m; seen.add(sc + mode); if (typeof sfx === 'function') sfx('whoosh'); render(); if (seen.size >= 2 && !L.ov.classList.contains('won')) L.later(() => L.win(T('Сваки телескоп гледа своју „боју“ светлости. Заједно виде много више!')), 2600); }; });
   };
   render();
   return L;
@@ -4639,7 +4710,7 @@ function lightLab(start) {
 
 // „Светлосни воз“: колико путује светлост од Месеца, Сунца и Андромеде
 function lightTrainLab() {
-  const L = labShell('💡 ' + T('Светлосни воз'));
+  const L = labShell('💡 ' + T('Светлосни воз'), 'lighttrain');
   const R = [
     { k: 'moon', n: T('Месец'), art: planetSvg('moon'), dur: 1300, txt: T('Од Месеца светлост стигне за нешто више од једне секунде.'), lab: (p) => `${(p * 1.3).toFixed(1).replace('.', isEn() ? '.' : ',')} ${T('с')}` },
     { k: 'sun', n: T('Сунце'), art: planetSvg('sun'), dur: 5000, txt: T('Од Сунца светлост путује око 8 минута. Сунце видимо какво је било пре 8 минута!'), lab: (p) => `${Math.round(p * 8)} ${T('мин')}` },
@@ -4654,7 +4725,7 @@ function lightTrainLab() {
     b.onclick = () => {
       const r = R.find((x) => x.k === b.dataset.k); cancelAnimationFrame(raf);
       from.innerHTML = r.art; L.say(r.txt); const t0 = performance.now();
-      const step = (now) => { const p = Math.min(1, (now - t0) / r.dur); dot.style.left = p * 100 + '%'; clock.textContent = r.lab(p); if (p < 1) raf = requestAnimationFrame(step); else { done.add(r.k); if (done.size === 3) L.later(() => L.win(T('Што је нешто даље, то дуже путује његова светлост. Зато телескопи гледају у прошлост!')), 1500); } };
+      let tk = 0; const step = (now) => { const p = Math.min(1, (now - t0) / r.dur); dot.style.left = p * 100 + '%'; clock.textContent = r.lab(p); if (now - tk > 180) { tk = now; sfx('count'); } if (p < 1) raf = requestAnimationFrame(step); else { sfx('twinkle'); done.add(r.k); if (done.size === 3) L.later(() => L.win(T('Што је нешто даље, то дуже путује његова светлост. Зато телескопи гледају у прошлост!')), 1500); } };
       raf = requestAnimationFrame(step);
     };
   });
@@ -4752,7 +4823,7 @@ function openLearnCard(chId, cardId) {
             ${c.nums ? `<h4>🔢 ${T('У бројевима')}</h4><table class="sv-nums">${c.nums.map((r) => `<tr><td>${lrnTxt(r, 'l')}</td><td>${lrnTxt(r, 'v')}</td></tr>`).join('')}</table>` : ''}
           </div>
         </div>
-        <div class="sv-cnav"><button class="sv-cprev">‹ ${idx > 0 ? lrnTxt(cards[idx - 1], 'n') : ''}</button><span>${idx + 1} / ${cards.length}</span><button class="sv-cnext">${idx < cards.length - 1 ? lrnTxt(cards[idx + 1], 'n') : ''} ›</button></div>
+        <div class="sv-cnav"><button class="sv-cprev" data-snd="flip">‹ ${idx > 0 ? lrnTxt(cards[idx - 1], 'n') : ''}</button><span>${idx + 1} / ${cards.length}</span><button class="sv-cnext" data-snd="flip">${idx < cards.length - 1 ? lrnTxt(cards[idx + 1], 'n') : ''} ›</button></div>
       </div>`;
     $('.sv-cx', ov).onclick = close;
     $('.sv-cprev', ov).onclick = () => { if (idx > 0) { if (!cardFree(chId, cards[idx - 1].id)) return openPaywall(); idx--; render(); } };
@@ -5168,8 +5239,14 @@ SCREENS.uci = (() => {
 APP.diaryExtra = () => {
   const all = lrnAll(); if (!all.length) return '';
   const st = all.filter((c) => lp().st[c.id]).length, seen = all.filter((c) => lp().seen[c.id]).length;
-  return `<h3>${T('Мој албум: налепнице {a} од {b}', { a: st, b: all.length })} · ${T('откривено {a}', { a: seen })}</h3><div class="sv-album">${all.map((c) => `<div class="${lp().st[c.id] ? 'st' : lp().seen[c.id] ? 'seen' : ''}"><span>${lp().st[c.id] || lp().seen[c.id] ? c.ic : '❔'}</span><small>${lp().seen[c.id] ? lrnTxt(c, 'n') : '…'}</small></div>`).join('')}</div>`;
+  return `<h3>${T('Мој албум: налепнице {a} од {b}', { a: st, b: all.length })} · ${T('откривено {a}', { a: seen })}</h3><div class="sv-album">${all.map((c) => `<div class="${lp().st[c.id] ? 'st' : lp().seen[c.id] ? 'seen' : ''}"><span>${lp().st[c.id] || lp().seen[c.id] ? c.ic : '❔'}</span><small>${lp().seen[c.id] ? lrnTxt(c, 'n') : '…'}</small></div>`).join('')}</div>` + labAlbum();
 };
+// медаље малих игара (Телескопи)
+function labAlbum() {
+  if (typeof LAB_INFO === 'undefined') return '';
+  const got = (lp().lab) || {}, n = LAB_INFO.filter((x) => got[x[0]]).length;
+  return `<h3>${T('Мале игре: медаље {a} од {b}', { a: n, b: LAB_INFO.length })}</h3><div class="sv-album">${LAB_INFO.map(([k, ic, nm]) => `<div class="${got[k] ? 'st' : ''}"><span>${got[k] ? ic : '❔'}</span><small>${T(nm)}</small></div>`).join('')}</div>`;
+}
 
 // ---- app:src/app-ui.js ----
 // ===== Свемир: делови заједничких екрана који зависе од апликације =====
